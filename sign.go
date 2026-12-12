@@ -112,7 +112,7 @@ func signCommand(ctx context.Context, env *environment, args []string) error {
 	if err != nil {
 		return err
 	}
-	defer os.RemoveAll(tmp)
+	defer func() { _ = os.RemoveAll(tmp) }()
 	pkg, err := build(&opts, defaultFilenameTemplate, tmp, true, log)
 	if err != nil {
 		return err

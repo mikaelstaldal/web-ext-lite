@@ -55,7 +55,7 @@ func (s *Server) Serve(l net.Listener) {
 }
 
 func (s *Server) handle(conn net.Conn) {
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 	w := func(v any) bool { return rdp.WritePacket(conn, v) == nil }
 	if !w(map[string]any{"from": "root", "applicationType": "browser", "traits": map[string]any{}}) {
 		return

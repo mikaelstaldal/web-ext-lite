@@ -68,7 +68,7 @@ func ContentHash(zipPath string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	defer r.Close()
+	defer func() { _ = r.Close() }()
 	entries := make([]string, 0, len(r.File))
 	for _, f := range r.File {
 		entries = append(entries, fmt.Sprintf("%s\x00%08x\x00%d", f.Name, f.CRC32, f.UncompressedSize64))

@@ -187,7 +187,7 @@ func (o *runOptions) run(ctx context.Context, env *environment, log *logger, pre
 		}
 		return err
 	}
-	defer client.Close()
+	defer func() { _ = client.Close() }()
 	client.Logf = log.debugf
 
 	id, err := client.InstallTemporaryAddon(ctx, sourceDir, o.devtools)
@@ -231,7 +231,7 @@ func (o *runOptions) run(ctx context.Context, env *environment, log *logger, pre
 	case <-exited:
 		var exitErr interface{ ExitCode() int }
 		if errors.As(waitErr, &exitErr) && exitErr.ExitCode() > 0 {
-			return fmt.Errorf("Firefox exited with status %d", exitErr.ExitCode())
+			return fmt.Errorf("firefox exited with status %d", exitErr.ExitCode())
 		}
 		log.infof("Firefox closed")
 		return nil
@@ -324,7 +324,7 @@ func connect(ctx context.Context, port int, exited <-chan struct{}, log *logger)
 		}
 		select {
 		case <-exited:
-			return nil, errors.New("Firefox exited before its debugger could be reached; " +
+			return nil, errors.New("firefox exited before its debugger could be reached; " +
 				"run with --verbose to see its output")
 		case <-ctx.Done():
 			if errors.Is(ctx.Err(), context.DeadlineExceeded) {

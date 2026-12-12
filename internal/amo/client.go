@@ -56,12 +56,6 @@ func NewClient(baseURL, apiKey, apiSecret string) (*Client, error) {
 	}, nil
 }
 
-func (c *Client) logf(format string, args ...any) {
-	if c.Logf != nil {
-		c.Logf(format, args...)
-	}
-}
-
 // APIError is an error response from AMO.
 type APIError struct {
 	Method, URL string
@@ -109,7 +103,7 @@ func (c *Client) doJSON(ctx context.Context, method, rawURL string, body io.Read
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	data, err := io.ReadAll(io.LimitReader(resp.Body, 32<<20))
 	if err != nil {
 		return err
@@ -333,7 +327,7 @@ func (c *Client) Download(ctx context.Context, fileURL, dir string) (string, err
 	if err != nil {
 		return "", err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
 		return "", fmt.Errorf("downloading %s: %s", fileURL, resp.Status)
 	}

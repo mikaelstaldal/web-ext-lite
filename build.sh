@@ -1,15 +1,25 @@
 #!/usr/bin/env bash
 # Checks, tests and builds web-ext-lite as a static binary in bin/. Needs only Go.
 #
-# Usage: ./build.sh [-q]   -q skips the tests
+# Usage: ./build.sh
 # Cross-compile with GOOS and GOARCH, for example: GOOS=darwin GOARCH=arm64 ./build.sh
+#
+# On success this script is silent (no stdout/stderr) and exits 0.
+# On failure it prints the failing step's output to stderr and exits non-zero.
 set -euo pipefail
+
 cd "$(dirname "$0")"
 
-RUN_TESTS=1
-[[ ${1:-} == -q ]] && RUN_TESTS=""
-
-VERSION=${VERSION:-$(git describe --tags --always --dirty 2>/dev/null || echo dev)}
+# Run a build step silently; on failure, print its combined output to stderr
+# and abort with a non-zero exit code.
+run() {
+  local output
+  if ! output=$("$@" 2>&1); then
+    printf 'build.sh: step failed: %s\n' "$*" >&2
+    printf '%s\n' "$output" >&2
+    exit 1
+  fi
+}
 
 unformatted=$(gofmt -l .)
 if [[ -n $unformatted ]]; then
@@ -17,9 +27,10 @@ if [[ -n $unformatted ]]; then
   echo "$unformatted" >&2
   exit 1
 fi
-go vet ./...
-[[ -n $RUN_TESTS ]] && go test ./...
 
 out=bin/web-ext-lite
 [[ $(go env GOOS) == windows ]] && out+=.exe
-CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o "$out" .
+run env CGO_ENABLED=0 go build -trimpath -buildvcs=true -tags netgo -o "$out" .
+
+run go test ./...
+run golangci-lint run ./...
