@@ -1,0 +1,51 @@
+#include <tunables/global>
+
+# Install the static binary at /usr/local/bin/web-ext-lite.
+# Keep source, artifacts, and persistent development profiles in this workspace.
+@{WEB_EXT_LITE_WORKSPACE} = @{HOME}/web-ext-lite
+
+profile web-ext-lite /usr/local/bin/web-ext-lite {
+  #include <abstractions/base>
+  #include <abstractions/nameservice>
+  #include <abstractions/ssl_certs>
+
+  /usr/local/bin/web-ext-lite r,
+  owner @{WEB_EXT_LITE_WORKSPACE}/ rw,
+  owner @{WEB_EXT_LITE_WORKSPACE}/** rwk,
+
+  # Default temporary signing archives and Firefox profiles (TMPDIR=/tmp).
+  /tmp/ r,
+  owner /tmp/web-ext-lite-sign-*/ rw,
+  owner /tmp/web-ext-lite-sign-*/** rwk,
+  owner /tmp/web-ext-lite-profile-*/ rw,
+  owner /tmp/web-ext-lite-profile-*/** rwk,
+
+  # Copy existing browser profiles only via explicit local rules.
+
+  /proc/sys/net/core/somaxconn r,
+  /sys/kernel/mm/transparent_hugepage/hpage_pmd_size r,
+
+  # Go runtime inspection, including container CPU limits.
+  owner @{PROC}/@{pid}/{mountinfo,cgroup} r,
+  /sys/fs/cgroup/**/cpu.max r,
+  /sys/fs/cgroup/**/cpu.cfs_quota_us r,
+  /sys/fs/cgroup/**/cpu.cfs_period_us r,
+
+  # AMO, proxies, DNS, and the localhost Firefox debugger.
+  # These rules do not restrict destination hosts or ports.
+  network inet stream,
+  network inet6 stream,
+  network inet dgram,
+  network inet6 dgram,
+
+  # Native Firefox only: require its installed profile; never fall back to
+  # unconfined execution or inherit this CLI profile into the browser.
+  /usr/bin/firefox rPx,
+  /usr/lib/firefox/firefox{,-bin} rPx,
+  /opt/firefox/firefox{,-bin} rPx,
+  signal (send) set=(term kill) peer=firefox,
+  signal (send) set=(term kill) peer=firefox//**,
+
+  # Site-specific paths, executable transitions, and browser profile names.
+  #include if exists <local/usr.local.bin.web-ext-lite>
+}

@@ -22,6 +22,10 @@ The tests use fakes for Firefox and addons.mozilla.org. To also run an extension
 WEB_EXT_LITE_TEST_FIREFOX=/usr/bin/firefox go test -run TestRealFirefox .
 ```
 
+## AppArmor on Ubuntu
+
+See [the AppArmor guide](packaging/apparmor/README.md) for a CLI confinement profile and installation instructions.
+
 ## Commands
 
 Every option can also be given in an environment variable: `WEB_EXT_` followed by the long option name in upper
