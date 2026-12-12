@@ -11,7 +11,7 @@ linters:
           - errcheck
   settings:
     errcheck:
-      exclude-functions:                  k
+      exclude-functions:
         - (*os.File).Close
         - fmt.Print
         - fmt.Printf
