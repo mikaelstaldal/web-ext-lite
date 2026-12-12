@@ -10,9 +10,8 @@ names and meaning. Chromium, Firefox for Android, configuration files and listin
 ## Building
 
 ```bash
-./build.sh        # gofmt check, go vet, tests, then a static binary in bin/web-ext-lite
-./build.sh -q     # the same without the tests
-GOOS=darwin GOARCH=arm64 ./build.sh -q   # cross-compile
+./build.sh        # gofmt check, tests, lint, then a static binary in bin/web-ext-lite
+GOOS=darwin GOARCH=arm64 ./build.sh   # cross-compile
 ```
 
 Only Go is needed. The binary is built with `CGO_ENABLED=0`, so it is statically linked.
