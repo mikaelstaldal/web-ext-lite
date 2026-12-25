@@ -258,7 +258,7 @@ func (f *flags) usage(w io.Writer) {
 func (f *flags) parse(env *environment, args []string) error {
 	for _, o := range f.options {
 		if v := env.getenv(envName(o.long)); v != "" {
-			if err := f.fs.Set(o.long, v); err != nil {
+			if err := f.fs.Lookup(o.long).Value.Set(v); err != nil {
 				return usageErrorf("%s: %v", envName(o.long), err)
 			}
 		}

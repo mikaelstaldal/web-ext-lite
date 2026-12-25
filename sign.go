@@ -5,11 +5,13 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"flag"
 	"fmt"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/mikaelstaldal/web-ext-lite/internal/amo"
@@ -43,11 +45,14 @@ func (c *uploadCache) save(path string, log *logger) {
 func signCommand(ctx context.Context, env *environment, args []string) error {
 	var opts commonOptions
 	var apiKey, apiSecret, baseURL, proxy, channel, metadataFile, sourceCode string
+	var apiKeyFile, apiSecretFile string
 	var timeoutMS, approvalTimeoutMS int
 	f := newFlags("sign")
 	opts.register(f)
 	f.String(&apiKey, "api-key", "", "KEY", "", "AMO API key (JWT issuer)")
 	f.String(&apiSecret, "api-secret", "", "SECRET", "", "AMO API secret (JWT secret)")
+	f.String(&apiKeyFile, "api-key-file", "", "FILE", "", "File containing the AMO API key; overrides --api-key")
+	f.String(&apiSecretFile, "api-secret-file", "", "FILE", "", "File containing the AMO API secret; overrides --api-secret")
 	f.String(&baseURL, "amo-base-url", "", "URL", amo.DefaultBaseURL, "AMO API base URL")
 	f.String(&proxy, "api-proxy", "", "URL", "", "Proxy for the AMO API; HTTPS_PROXY also works")
 	f.String(&channel, "channel", "", "CHANNEL", "", "listed or unlisted (required)")
@@ -59,8 +64,36 @@ func signCommand(ctx context.Context, env *environment, args []string) error {
 	if err := f.parse(env, args); err != nil {
 		return err
 	}
+	explicit := make(map[string]bool)
+	f.fs.Visit(func(f *flag.Flag) { explicit[f.Name] = true })
+	if explicit["api-key"] && !explicit["api-key-file"] {
+		apiKeyFile = ""
+	}
+	if explicit["api-secret"] && !explicit["api-secret-file"] {
+		apiSecretFile = ""
+	}
+	for _, credential := range []struct {
+		path   string
+		value  *string
+		option string
+	}{
+		{apiKeyFile, &apiKey, "--api-key-file"},
+		{apiSecretFile, &apiSecret, "--api-secret-file"},
+	} {
+		if credential.path == "" {
+			continue
+		}
+		data, err := os.ReadFile(credential.path)
+		if err != nil {
+			return fmt.Errorf("%s: %w", credential.option, err)
+		}
+		*credential.value = strings.TrimSpace(string(data))
+		if *credential.value == "" {
+			return usageErrorf("%s: %s is empty", credential.option, credential.path)
+		}
+	}
 	if apiKey == "" || apiSecret == "" {
-		return usageErrorf("--api-key and --api-secret are required (or WEB_EXT_API_KEY and WEB_EXT_API_SECRET)")
+		return usageErrorf("--api-key and --api-secret are required (or their -file options or WEB_EXT_API_KEY and WEB_EXT_API_SECRET)")
 	}
 	if channel != "listed" && channel != "unlisted" {
 		return usageErrorf("--channel must be listed or unlisted")

@@ -104,6 +104,10 @@ Packages the extension, uploads it to addons.mozilla.org with the
 version, and downloads the signed `.xpi` into the artifacts directory once it is approved. The manifest must
 have an add-on id.
 
+- `--api-key-file FILE` and `--api-secret-file FILE`: read plain-text credentials from separate files,
+  trimming surrounding whitespace. CLI credentials override environment credentials; within the same source,
+  file options take precedence.
+  They can also be set with `WEB_EXT_API_KEY_FILE` and `WEB_EXT_API_SECRET_FILE`.
 - `--channel listed|unlisted` (required).
 - `--timeout MS` for validation (default 15 minutes) and `--approval-timeout MS` for signing (default the same;
   `0` submits without waiting).
