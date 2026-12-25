@@ -45,7 +45,7 @@ func (c *uploadCache) save(path string, log *logger) {
 func signCommand(ctx context.Context, env *environment, args []string) error {
 	var opts commonOptions
 	var apiKey, apiSecret, baseURL, proxy, channel, metadataFile, sourceCode string
-	var apiKeyFile, apiSecretFile string
+	var apiKeyFile, apiSecretFile, apiCredentialsFile string
 	var timeoutMS, approvalTimeoutMS int
 	f := newFlags("sign")
 	opts.register(f)
@@ -53,6 +53,8 @@ func signCommand(ctx context.Context, env *environment, args []string) error {
 	f.String(&apiSecret, "api-secret", "", "SECRET", "", "AMO API secret (JWT secret)")
 	f.String(&apiKeyFile, "api-key-file", "", "FILE", "", "File containing the AMO API key; overrides --api-key")
 	f.String(&apiSecretFile, "api-secret-file", "", "FILE", "", "File containing the AMO API secret; overrides --api-secret")
+	f.String(&apiCredentialsFile, "api-credentials-file", "", "FILE", "",
+		"File containing the API key on line 1 and secret on line 2; takes precedence at the same source")
 	f.String(&baseURL, "amo-base-url", "", "URL", amo.DefaultBaseURL, "AMO API base URL")
 	f.String(&proxy, "api-proxy", "", "URL", "", "Proxy for the AMO API; HTTPS_PROXY also works")
 	f.String(&channel, "channel", "", "CHANNEL", "", "listed or unlisted (required)")
@@ -66,6 +68,10 @@ func signCommand(ctx context.Context, env *environment, args []string) error {
 	}
 	explicit := make(map[string]bool)
 	f.fs.Visit(func(f *flag.Flag) { explicit[f.Name] = true })
+	combinedExplicit := explicit["api-credentials-file"] && apiCredentialsFile != ""
+	if combinedExplicit {
+		apiKeyFile, apiSecretFile = "", ""
+	}
 	if explicit["api-key"] && !explicit["api-key-file"] {
 		apiKeyFile = ""
 	}
@@ -80,7 +86,8 @@ func signCommand(ctx context.Context, env *environment, args []string) error {
 		{apiKeyFile, &apiKey, "--api-key-file"},
 		{apiSecretFile, &apiSecret, "--api-secret-file"},
 	} {
-		if credential.path == "" {
+		if credential.path == "" || (apiCredentialsFile != "" &&
+			(combinedExplicit || !explicit[strings.TrimPrefix(credential.option, "--")])) {
 			continue
 		}
 		data, err := os.ReadFile(credential.path)
@@ -92,8 +99,27 @@ func signCommand(ctx context.Context, env *environment, args []string) error {
 			return usageErrorf("%s: %s is empty", credential.option, credential.path)
 		}
 	}
+	useCombinedKey := combinedExplicit || (!explicit["api-key"] && !explicit["api-key-file"])
+	useCombinedSecret := combinedExplicit || (!explicit["api-secret"] && !explicit["api-secret-file"])
+	if apiCredentialsFile != "" && (useCombinedKey || useCombinedSecret) {
+		data, err := os.ReadFile(apiCredentialsFile)
+		if err != nil {
+			return fmt.Errorf("--api-credentials-file: %w", err)
+		}
+		// Accept Unix and Windows line endings and an optional final newline.
+		lines := strings.Split(strings.TrimSuffix(strings.ReplaceAll(string(data), "\r\n", "\n"), "\n"), "\n")
+		if len(lines) != 2 || strings.TrimSpace(lines[0]) == "" || strings.TrimSpace(lines[1]) == "" {
+			return usageErrorf("--api-credentials-file: expected two non-empty lines (API key, then API secret)")
+		}
+		if useCombinedKey {
+			apiKey = strings.TrimSpace(lines[0])
+		}
+		if useCombinedSecret {
+			apiSecret = strings.TrimSpace(lines[1])
+		}
+	}
 	if apiKey == "" || apiSecret == "" {
-		return usageErrorf("--api-key and --api-secret are required (or their -file options or WEB_EXT_API_KEY and WEB_EXT_API_SECRET)")
+		return usageErrorf("--api-key and --api-secret are required (or credential file options or WEB_EXT_API_KEY and WEB_EXT_API_SECRET)")
 	}
 	if channel != "listed" && channel != "unlisted" {
 		return usageErrorf("--channel must be listed or unlisted")

@@ -108,6 +108,10 @@ have an add-on id.
   trimming surrounding whitespace. CLI credentials override environment credentials; within the same source,
   file options take precedence.
   They can also be set with `WEB_EXT_API_KEY_FILE` and `WEB_EXT_API_SECRET_FILE`.
+- `--api-credentials-file FILE`: read the API key from the first line and the API secret from the second.
+  Accepts LF or CRLF and an optional final newline; both lines must be non-empty.
+  Also available as `WEB_EXT_API_CREDENTIALS_FILE`. CLI credentials override environment credentials;
+  within the same source, the combined file takes precedence over separate files and direct values.
 - `--channel listed|unlisted` (required).
 - `--timeout MS` for validation (default 15 minutes) and `--approval-timeout MS` for signing (default the same;
   `0` submits without waiting).
